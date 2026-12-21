@@ -16,6 +16,7 @@ const {
 } = require('./analytics-proxy');
 const { createStaticMiddleware, staticRoot } = require('./static-middleware');
 const { createWwwRedirectMiddleware } = require('./www-redirect');
+const { createLegacyRedirectMiddleware } = require('./legacy-redirects');
 const {
   applySecurityHeaders,
   createSecurityHeadersMiddleware,
@@ -28,6 +29,7 @@ const glitchtip = createGlitchtipMiddleware(glitchtipDsn);
 const meili = createMeiliSearchMiddleware();
 const analytics = createAnalyticsMiddleware();
 const wwwRedirect = createWwwRedirectMiddleware();
+const legacyRedirect = createLegacyRedirectMiddleware();
 const staticFiles = createStaticMiddleware();
 const meiliInfo = meiliConfig();
 const glitchtipInfo = parseDsn(glitchtipDsn);
@@ -54,6 +56,7 @@ function compose(...middlewares) {
 const handleRequest = compose(
   securityHeaders,
   wwwRedirect,
+  legacyRedirect,
   meili,
   glitchtip,
   analytics,
