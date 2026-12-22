@@ -1,6 +1,6 @@
 <figure class="bg-slate-100 rounded-xl p-8 dark:bg-slate-800 image-popout"
         data-target="{{ group }}-{{ img.url | slugify }}">
-    <div class="p-0 w-fit h-auto mx-auto">{% image img.url, "", "(min-width:768px) 50vw, 92vw" %}</div>
+    <div class="p-0 w-fit h-auto mx-auto">{% image img.url, img.alt, "(min-width:768px) 50vw, 92vw" %}</div>
     <figcaption class="pt-6 w-full text-center md:text-left space-y-4">
         <p class="text-lg font-medium">{{ img.alt }}</p>
     </figcaption>
