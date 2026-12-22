@@ -20,7 +20,7 @@
     "@tailwindcss/cli": "^4.1.17",
     "@tailwindcss/typography": "^0.5.19",
     "@toycode/markdown-it-class": "1.2.4",
-    "cz-conventional-changelog": "3.3.0",
+    "cz-conventional-changelog": "4.0.1",
     "djlint": "^1.36.4",
     "dotenv-cli": "^11.0.0",
     "eleventy-plugin-edit-on-github": "1.1.0",
