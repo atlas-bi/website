@@ -2,7 +2,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 // @11ty/eleventy-img v7 is ESM-only; CJS require returns the module namespace.
 const eleventyImg = require('@11ty/eleventy-img');
-const Image = typeof eleventyImg === 'function' ? eleventyImg : eleventyImg.default;
+const Image =
+  typeof eleventyImg === 'function' ? eleventyImg : eleventyImg.default;
 const syntaxHighlight = require('@11ty/eleventy-plugin-syntaxhighlight');
 const slugify = require('slugify');
 const metagen = require('eleventy-plugin-metagen');
@@ -75,9 +76,7 @@ async function imageShortcode(
   }
 
   // Fewer widths + milder PNG compression in CI to keep Coolify builds under memory/CPU limits.
-  const widths = isCiImgBuild
-    ? [300, 600, 1200]
-    : [96, 400, 800, 1200];
+  const widths = isCiImgBuild ? [300, 600, 1200] : [96, 400, 800, 1200];
 
   const metadata = await withTimeout(
     Image(src, {
@@ -290,6 +289,58 @@ module.exports = async (eleventyConfig) => {
   });
 
   eleventyConfig.setLibrary('md', markdownIt);
+
+  // Docs pages embed GitHub READMEs, whose badge <img> tags often have no alt
+  // attribute. Give those images alt text from the badge service and metric.
+  const badgeAltFromSrc = (src) => {
+    const s = String(src || '');
+    if (/codacy\.com/i.test(s)) return 'Codacy grade';
+    if (/codecov\.io/i.test(s)) return 'Codecov coverage';
+    const sonar = s.match(/metric=([a-z_]+)/i);
+    if (/sonarcloud\.io/i.test(s)) {
+      return sonar
+        ? 'SonarCloud ' + sonar[1].replace(/_/g, ' ')
+        : 'SonarCloud badge';
+    }
+    if (/badgen\.net\/discord/i.test(s)) return 'Discord chat';
+    if (/badgen\.net\/github\/release/i.test(s)) return 'Latest release';
+    if (/shields\.io|badgen\.net|badge/i.test(s)) return 'Badge';
+    return 'Image';
+  };
+  const addMissingImgAlt = (html) =>
+    String(html).replace(/<img\b[^>]*>/gi, (tag) => {
+      const alt = tag.match(/\salt\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+      if (alt && (alt[1] ?? alt[2] ?? alt[3] ?? '').trim() !== '') return tag;
+      const src = tag.match(/\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+      const text = badgeAltFromSrc(src ? (src[1] ?? src[2] ?? src[3]) : '');
+      const escaped = markdownIt.utils.escapeHtml(text);
+      if (alt) {
+        return tag.replace(
+          /\salt\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i,
+          ' alt="' + escaped + '"',
+        );
+      }
+      return tag.replace(/^<img\b/i, '<img alt="' + escaped + '"');
+    });
+  for (const ruleName of ['html_block', 'html_inline']) {
+    const original = markdownIt.renderer.rules[ruleName];
+    markdownIt.renderer.rules[ruleName] = (tokens, idx, options, env, self) =>
+      addMissingImgAlt(
+        original
+          ? original(tokens, idx, options, env, self)
+          : tokens[idx].content,
+      );
+  }
+  const originalImage = markdownIt.renderer.rules.image;
+  markdownIt.renderer.rules.image = (tokens, idx, options, env, self) => {
+    const token = tokens[idx];
+    if (!token.content || !token.content.trim()) {
+      token.content = badgeAltFromSrc(token.attrGet('src'));
+    }
+    return originalImage
+      ? originalImage(tokens, idx, options, env, self)
+      : self.renderToken(tokens, idx, options);
+  };
 
   // Embed search hit template in HTML (avoids a fetch that bots/WAF often 403).
   eleventyConfig.addShortcode('searchResultsTemplate', () =>
